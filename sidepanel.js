@@ -861,9 +861,9 @@ async function updatePresetStatus(extra = '') {
   ui.presetMissing = missing;
   $('presetPermRow').classList.toggle('hidden', !missing.length);
   if (missing.length) {
-    const urlsOf = (e) => [e.lyrics?.source === 'url' ? e.lyrics.url : '', e.translation?.source === 'url' ? e.translation.url : ''].filter(Boolean);
+    const urlsOf = (e) => [e.translation?.source === 'url' ? e.translation.url : ''].filter(Boolean);
     const songs = list.filter((e) => urlsOf(e).some((u) => missing.some((o) => u.startsWith(o)))).length;
-    $('presetPermInfo').textContent = `${songs}곡이 ${missing.map((o) => new URL(o).hostname).join(', ')}에서 가사·번안을 읽어요`;
+    $('presetPermInfo').textContent = `${songs}곡이 ${missing.map((o) => new URL(o).hostname).join(', ')}에서 번안을 읽어요`;
   }
 }
 $('presetPerm').addEventListener('click', async () => {

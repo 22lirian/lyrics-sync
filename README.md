@@ -116,9 +116,7 @@
 - **내보내기**: **[내 설정 내보내기]**를 누르면 가져온 프리셋 전체에 내가 고른 곡·고친 내용·맞춘 싱크를 합쳐서 파일로 저장해요. 다른 사람에게 그대로 나눠 줄 수 있어요.
 - **고치기**: 프리셋 곡의 가사가 틀렸으면 앱에서 *가사 다시 찾기*나 *주소로 바꾸기*로 고치면 돼요. 프리셋에도 같이 반영돼요.
 - **새 버전 받기**: 배포자가 고친 프리셋 파일을 다시 가져오면 바뀐 곡은 새로 받아요. 내가 직접 고친 곡은 그대로 둬요.
-- 프리셋에 가사 사이트 주소가 들어 있으면, 설정에 **[가사 사이트 읽기 허용]** 버튼이 생겨요. 한 번 눌러 주세요.
-
-예시: [`presets/redlist-preset-all.json`](presets/redlist-preset-all.json) — RED레드 노래책 PlayList 575곡
+- 프리셋에 번역 블로그 같은 일반 사이트 번안이 들어 있으면, 설정에 **[번안 사이트 읽기 허용]** 버튼이 생겨요. 한 번 눌러 주세요.
 
 <details>
 <summary>프리셋 파일 형식</summary>
@@ -141,8 +139,8 @@
 }
 ```
 
-- `lyrics.source`: `lrclib`(id) · `flo`(id) · `url`(url)
-- `translation.source`: `namu`(title) · `vocaro`(path)
+- `lyrics.source`: `lrclib`(id) · `flo`(id)
+- `translation.source`: `namu`(title) · `vocaro`(path) · `url`(url, 번역 블로그 등)
 - `lyrics` 없이 `translation`만 있으면 그 문서의 원문 + 번안을 가사로 써요.
 - `learnedTimes`: 싱크 없는 가사에 직접 맞춘 줄별 시간(초)
 

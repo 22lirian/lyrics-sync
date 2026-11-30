@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "송스튜디오 가사 뷰어",
-  "version": "0.9.7",
+  "version": "0.9.9",
   "description": "송스튜디오 셋리스트의 현재 곡을 감지해서 싱크 가사를 자동으로 띄워줍니다.",
   "minimum_chrome_version": "116",
   "permissions": [
