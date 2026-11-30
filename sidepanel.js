@@ -529,8 +529,20 @@ function isFreeMode() {
   return !ui.st?.running && !ui.searchTarget;
 }
 
+/** 네이버 블로그 PC 주소 → 모바일 주소 (PC 주소는 본문이 안쪽 창에 있어 못 읽음. 권한도 모바일 주소로 받아야 함) */
+function mobileBlog(t = '') {
+  try {
+    const u = new URL(t);
+    if (!/^(www\.)?blog\.naver\.com$/i.test(u.hostname)) return t;
+    const id = u.searchParams.get('blogId'), no = u.searchParams.get('logNo');
+    if (id && no) return `https://m.blog.naver.com/${id}/${no}`;
+    const m = u.pathname.match(/^\/([^/]+)\/(\d+)/);
+    return m ? `https://m.blog.naver.com/${m[1]}/${m[2]}` : t;
+  } catch { return t; }
+}
+
 async function doSearch() {
-  const q = $('searchInput').value.trim();
+  const q = mobileBlog($('searchInput').value.trim());
   if (!q) return;
   ui.lastQuery = q;
   if (!ui.searchTarget && ui.st?.running && ui.st?.current) openSearch([], false, ui.st.current); // 대상 없이 검색하면 지금 곡 기준
@@ -788,7 +800,7 @@ function toggleFix(open = $('fixBox').classList.contains('hidden')) {
   if (open) { $('fixInput').value = ''; $('fixInput').focus(); }
 }
 async function applyFix() {
-  const url = $('fixInput').value.trim();
+  const url = mobileBlog($('fixInput').value.trim());
   const song = ui.st?.current;
   if (!url || !song) return;
   const known = /vocaro\.wikidot\.com\/|namu\.wiki\/w\/|music-flo\.com\/detail\/track\/|lrclib\.net\/|youtube\.com\/(watch|shorts|live|embed)|youtu\.be\/|^(flo|lrclib)\s*[:：]?\s*\d+$/i.test(url);
@@ -849,8 +861,9 @@ async function updatePresetStatus(extra = '') {
   ui.presetMissing = missing;
   $('presetPermRow').classList.toggle('hidden', !missing.length);
   if (missing.length) {
-    const songs = list.filter((e) => e.lyrics?.source === 'url' && missing.some((o) => e.lyrics.url.startsWith(o))).length;
-    $('presetPermInfo').textContent = `${songs}곡이 ${missing.map((o) => new URL(o).hostname).join(', ')}에서 가사를 읽어요`;
+    const urlsOf = (e) => [e.lyrics?.source === 'url' ? e.lyrics.url : '', e.translation?.source === 'url' ? e.translation.url : ''].filter(Boolean);
+    const songs = list.filter((e) => urlsOf(e).some((u) => missing.some((o) => u.startsWith(o)))).length;
+    $('presetPermInfo').textContent = `${songs}곡이 ${missing.map((o) => new URL(o).hostname).join(', ')}에서 가사·번안을 읽어요`;
   }
 }
 $('presetPerm').addEventListener('click', async () => {
