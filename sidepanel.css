@@ -1,0 +1,270 @@
+:root {
+  --bg: #0f0f14;
+  --panel: #191922;
+  --line: #2a2a36;
+  --text: #ececf1;
+  --dim: #6b6b7b;
+  --accent: #8b7bff;
+  --ok: #3ecf8e;
+  --warn: #f5a524;
+  --error: #ff5c6c;
+  --lyric-size: 20px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden; /* 가사 자동 스크롤이 패널 전체를 밀어 올리지 않게 */
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans JP", system-ui, sans-serif;
+  font-size: 13px;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.hidden { display: none !important; }
+
+button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+button.stop { background: var(--error); border-color: var(--error); }
+button.on { border-color: var(--accent); color: var(--accent); }
+
+input {
+  flex: 1;
+  min-width: 0;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+}
+input:focus { outline: none; border-color: var(--accent); }
+
+.row { display: flex; gap: 6px; }
+
+.top { padding: 10px; border-bottom: 1px solid var(--line); }
+.status { margin-top: 6px; color: var(--dim); font-size: 12px; }
+.status.ok { color: var(--ok); }
+.status.warn { color: var(--warn); }
+.status.error { color: var(--error); }
+
+.now { padding: 10px 12px 6px; }
+.label { font-size: 10px; letter-spacing: .18em; color: var(--accent); font-weight: 700; }
+.song-title { font-size: 18px; font-weight: 800; margin-top: 2px; }
+.song-artist { color: var(--dim); }
+.next-song { color: var(--dim); font-size: 12px; margin-top: 4px; }
+.source { color: var(--dim); font-size: 11px; margin-top: 4px; }
+
+.controls {
+  display: flex;
+  gap: 4px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.controls .spacer { flex: 1; }
+.sync-info { padding: 4px 12px; font-size: 11px; color: var(--dim); min-height: 20px; }
+
+.lyrics {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 14px;
+  scroll-behavior: smooth;
+}
+/* 첫/마지막 줄도 가운데로 올 수 있게 위아래 여백 (padding으로 주면 패널이 넘쳐서 내용으로 줌) */
+.lyrics::before { content: ""; display: block; height: 14px; }
+.lyrics::after { content: ""; display: block; height: 30vh; }
+.placeholder { color: var(--dim); text-align: center; line-height: 1.7; }
+
+.line {
+  font-size: var(--lyric-size);
+  line-height: 1.45;
+  padding: 6px 4px;
+  color: #a9a9b8;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color .2s, transform .2s, opacity .2s;
+}
+.line:hover { background: rgba(255,255,255,.04); }
+.line.past { color: var(--dim); opacity: .6; }
+.line.active {
+  color: #fff;
+  font-weight: 800;
+  transform: scale(1.04);
+  transform-origin: left center;
+}
+.line.blank { min-height: calc(var(--lyric-size) * .8); }
+.line .tr {
+  font-size: calc(var(--lyric-size) * .72);
+  font-weight: 500;
+  color: #8f8fa3;
+  margin-top: 2px;
+}
+.line.active .tr { color: #c9c3ff; }
+.line.past .tr { color: var(--dim); }
+body.no-tr .line .tr { display: none; }
+
+.search { padding: 8px 10px; max-height: 55vh; display: flex; flex-direction: column; flex: 0 0 auto; }
+.candidates { overflow-y: auto; margin-top: 6px; }
+.cand {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 4px;
+}
+.cand .meta { color: var(--dim); font-size: 11px; }
+.badge { display: inline-block; font-size: 10px; padding: 0 5px; border-radius: 4px; margin-left: 4px; border: 1px solid var(--line); }
+.badge.sync { color: var(--ok); border-color: var(--ok); }
+.hint { color: var(--warn); font-size: 12px; margin-bottom: 4px; }
+
+.bottom { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.queue { padding: 0 10px 10px; overflow-y: auto; flex: 1; min-height: 0; }
+.queue-head { padding: 8px 12px 4px; font-size: 10px; letter-spacing: .18em; color: var(--accent); font-weight: 700; border-top: 1px solid var(--line); }
+
+
+.q { display: flex; gap: 8px; padding: 4px 0; color: var(--dim); }
+.q.playing { color: var(--accent); font-weight: 700; }
+.q .qt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q .st { font-size: 10px; text-transform: uppercase; width: 56px; text-align: right; }
+.q .prep { font-size: 10px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--line); white-space: nowrap; }
+.q .prep.ok { color: var(--ok); border-color: var(--ok); }
+.q .prep.bad { color: var(--warn); border-color: var(--warn); }
+
+.bottom .spacer { flex: 1; }
+.storage-info { color: var(--dim); font-size: 11px; align-self: center; }
+
+.search-target { font-size: 12px; color: var(--dim); margin-bottom: 6px; }
+.search-target.on { color: var(--accent); }
+.q.clickable { cursor: pointer; border-radius: 4px; }
+.q.clickable:hover { background: rgba(255,255,255,.04); }
+
+.settings { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.settings .label { margin-bottom: 6px; }
+.hint-dim { color: var(--dim); font-size: 11px; margin-top: 6px; line-height: 1.5; }
+.hint-dim.ok { color: var(--ok); }
+.hint-dim.error { color: var(--error); }
+
+.radio-row { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.radio-row label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+button.small { padding: 2px 8px; font-size: 11px; margin-left: 4px; }
+.overlay-note { display: none; padding: 24px 16px; color: var(--dim); text-align: center; line-height: 1.8; flex: 1; }
+body.mode-overlay .overlay-note { display: block; }
+body.mode-overlay #lyrics { display: none; }
+
+/* 탭 */
+.tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 6px; }
+.tab {
+  background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+  padding: 8px 12px; color: var(--dim); font-weight: 700;
+}
+.tab:hover { color: var(--text); border-color: transparent; }
+.tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.tab-badge { display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 4px; border-radius: 8px; background: var(--warn); color: #000; font-size: 10px; line-height: 16px; text-align: center; }
+.tab-page { display: none; flex: 1; flex-direction: column; min-height: 0; }
+.tab-page.active { display: flex; }
+.tab-page .bottom { flex: 0 0 auto; }
+
+.namu-log { margin-top: 4px; font-size: 11px; color: var(--dim); }
+.namu-log summary { cursor: pointer; }
+.namu-log pre { white-space: pre-wrap; word-break: break-all; margin: 4px 0 0; max-height: 160px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font-size: 10.5px; line-height: 1.5; }
+
+/* 모드 스위치 */
+.mode-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px 2px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.mode-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); }
+.mode-switch button {
+  border: none; border-radius: 999px; padding: 5px 12px; background: transparent; color: var(--dim); font-weight: 700;
+}
+.mode-switch button:hover { color: var(--text); }
+.mode-switch button.on { color: #fff; }
+.mode-switch #modeAuto.on { background: var(--accent); }
+.mode-switch #modeTap.on { background: var(--warn); color: #1a1300; }
+.mode-switch button:disabled { opacity: .35; cursor: not-allowed; }
+.mode-hint { font-size: 11px; color: var(--dim); flex: 1; min-width: 140px; }
+.controls { border-top: none; }
+/* 직접 넘기기 모드일 때 지금 줄 강조색도 주황으로 → 한눈에 구별 */
+body.mode-tap .line.active { color: #ffd38a; }
+
+/* 스트리머 검색 */
+.streamer-row { position: relative; }
+.streamer-list {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  max-height: 320px; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+}
+.streamer-list .group { padding: 6px 10px 2px; font-size: 10px; letter-spacing: .12em; color: var(--accent); font-weight: 700; }
+.streamer-list .empty { padding: 10px; color: var(--dim); font-size: 12px; }
+.st-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; }
+.st-item:hover, .st-item.sel { background: rgba(139,123,255,.18); }
+.st-item img, .st-item .noimg { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex: none; background: var(--line); }
+.st-item .nm { font-weight: 700; }
+.st-item .sub { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-item .txt { min-width: 0; flex: 1; }
+.st-item .live { font-size: 10px; color: var(--error); font-weight: 700; flex: none; }
+
+/* 기본 = 노래 검색, 송스튜디오는 불러올 때만 */
+/* 송스튜디오 묶음: 버튼과 펼친 칸을 하나의 카드로 */
+.top > .row { align-items: flex-start; }
+.ss-group { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.02); }
+.ss-group.open, .ss-group.on { border-color: var(--accent); background: rgba(139,123,255,.07); }
+.ss-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border: 0; background: transparent; text-align: left; font-weight: 700; padding: 8px 10px; }
+.ss-group.on .ss-toggle { color: var(--accent); }
+.ss-toggle .chev { color: var(--dim); font-size: 11px; transition: transform .15s; }
+.ss-group.open .chev { transform: rotate(180deg); }
+.ss-box { padding: 0 10px 10px; border-top: 1px dashed var(--line); }
+.ss-label { font-size: 10px; letter-spacing: .12em; color: var(--accent); font-weight: 700; margin: 8px 0 6px; }
+.ss-box .hint-dim { margin-top: 6px; }
+.gear { flex: none; }
+/* 설정: 선택 항목 접기 */
+details.opt { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.opt summary { cursor: pointer; font-size: 12px; font-weight: 700; color: var(--text, #ddd); list-style: revert; }
+.opt-tag { font-size: 10px; font-weight: 700; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 1px 6px; margin-left: 4px; }
+details.opt .row { margin-top: 6px; }
+body:not(.ss-on) .ss-only { display: none; }
+/* 조작 줄: 좁은 패널에서도 한 줄에 */
+.controls { flex-wrap: nowrap; gap: 4px; }
+.controls button { padding: 6px 8px; white-space: nowrap; }
+#endBtn { color: var(--dim); }
+
+.cand.preset { border-color: var(--accent); }
+
+/* 노래책 이름 */
+.names-box { margin-top: 6px; }
+.names-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.names-label { font-size: 10px; letter-spacing: .1em; color: var(--accent); font-weight: 700; margin-right: 2px; }
+.names-list { display: contents; }
+.name-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 4px 1px 8px; }
+.name-chip button { border: 0; background: transparent; color: var(--dim); padding: 0 4px; font-size: 11px; cursor: pointer; }
+.name-form { display: flex; gap: 4px; margin-top: 4px; }
+.name-form input { flex: 1; min-width: 0; }
+.name-form #nameArtist { flex: .7; }
+
+.check-row { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 6px; cursor: pointer; }
+.check-row { justify-content: flex-start; }
+.check-row input[type="checkbox"] { width: auto; flex: none; margin: 0; padding: 0; accent-color: var(--accent); }
+
+/* 맞는 가사 주소로 바꾸기 */
+.fix-box { padding: 8px 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.fix-box .fix-title { font-size: 12px; font-weight: 600; }
+.fix-box .row { display: flex; gap: 6px; }
+.fix-box input { flex: 1; min-width: 0; }
+.fix-box .hint-dim.err { color: var(--warn, #e0a030); }
