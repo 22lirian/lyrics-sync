@@ -10,6 +10,8 @@ const NUDGE_MS = 500;
 
 const ui = {
   st: null,             // 엔진 상태
+  searchSeq: 0,         // 검색 순번 (늦게 온 나무위키 결과 버리기)
+  namuSearch: true,     // 검색창 → 나무위키 검색 연동
   linesVersion: -1,
   lineEls: [],
   activeIndex: -2,
@@ -31,8 +33,9 @@ const engine = connectEngine(onState);
 
 // ===== 설정 불러오기 =====
 async function loadSettings() {
-  const s = await store.get(['slug', 'streamer', 'fontSize', 'showTr', 'panelTab', 'displayMode', 'kakaoKey', 'showLog']);
+  const s = await store.get(['slug', 'streamer', 'fontSize', 'showTr', 'panelTab', 'displayMode', 'kakaoKey', 'showLog', 'namuSearch']);
   setShowLog(!!s.showLog, false);
+  setNamuSearch(s.namuSearch !== false, false);
   if (s.streamer?.slug) {
     ui.streamer = s.streamer;
     $('slug').value = s.streamer.name || s.streamer.slug;
@@ -174,6 +177,7 @@ function onState(st) {
     renderLines(prev && prev.current?.id === st.current?.id && prev.lines.length > 0);
   }
   renderQueue(st.queue);
+  renderMySet(st);
   updateBadge(st);
 
   // 곡이 바뀌면 그 곡 검색창은 닫기 (다른 대기 곡을 고르는 중이면 유지)
@@ -256,6 +260,14 @@ function renderQueue(queue) {
       b.className = `prep ${PREP_LABEL[q.prep][1]}`;
       b.textContent = PREP_LABEL[q.prep][0];
       d.appendChild(b);
+    }
+    if (q.status === 'waiting' && (q.prep === 'ok' || q.prep === 'tr')) {
+      const pv = document.createElement('span');
+      pv.className = 'pv';
+      pv.textContent = '보기';
+      pv.title = '미리 찾아 둔 가사·번안 보기';
+      pv.addEventListener('click', (e) => { e.stopPropagation(); openPreview(q); });
+      d.appendChild(pv);
     }
     const s = document.createElement('span');
     s.className = 'st';
@@ -381,6 +393,7 @@ function renderPresetHits(hits) {
     meta.className = 'meta';
     meta.textContent = [p.lyrics ? `LRCLIB ${p.lyrics.trackName || ''}` : '', p.translation ? `번안: ${p.translation.title || p.translation.path}` : '', p.learnedTimes ? '맞춘 싱크' : ''].filter(Boolean).join(' · ');
     b.append(t, meta);
+    if (canAddToSet()) t.prepend(addBtn(() => engine.cmd('setAdd', { preset: p })));
     b.addEventListener('click', async () => {
       closeSearch();
       setTab('lyrics');
@@ -461,31 +474,34 @@ function renderCandidates(list, failed = false) {
     box.appendChild(d);
     return;
   }
-  for (const c of list) {
-    const b = document.createElement('button');
-    b.className = 'cand';
-    const title = document.createElement('div');
-    title.textContent = `${c.trackName || c.name} — ${c.artistName}`;
-    const synced = c.synced ?? !!c.syncedLyrics;
-    if (String(c.id).startsWith('flo:')) {
-      const s = document.createElement('span');
-      s.className = 'badge';
-      s.textContent = 'FLO';
-      title.appendChild(s);
-    }
-    if (synced || c.instrumental) {
-      const s = document.createElement('span');
-      s.className = synced ? 'badge sync' : 'badge';
-      s.textContent = synced ? '싱크' : '연주곡';
-      title.appendChild(s);
-    }
-    const meta = document.createElement('div');
-    meta.className = 'meta';
-    meta.textContent = [c.albumName, c.duration ? fmt(c.duration) : ''].filter(Boolean).join(' · ');
-    b.append(title, meta);
-    b.addEventListener('click', () => pickCandidate(c));
-    box.appendChild(b);
+  for (const c of list) box.appendChild(candEl(c));
+}
+
+function candEl(c) {
+  const b = document.createElement('button');
+  b.className = 'cand';
+  const title = document.createElement('div');
+  title.textContent = `${c.trackName || c.name} — ${c.artistName}`;
+  const synced = c.synced ?? !!c.syncedLyrics;
+  if (String(c.id).startsWith('flo:')) {
+    const s = document.createElement('span');
+    s.className = 'badge';
+    s.textContent = 'FLO';
+    title.appendChild(s);
   }
+  if (synced || c.instrumental) {
+    const s = document.createElement('span');
+    s.className = synced ? 'badge sync' : 'badge';
+    s.textContent = synced ? '싱크' : '연주곡';
+    title.appendChild(s);
+  }
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.textContent = [c.albumName, c.duration ? fmt(c.duration) : ''].filter(Boolean).join(' · ');
+  b.append(title, meta);
+  if (canAddToSet()) title.prepend(addBtn(() => engine.cmd('setAdd', { cand: candPayload(c) })));
+  b.addEventListener('click', () => pickCandidate(c));
+  return b;
 }
 
 async function pickCandidate(c) {
@@ -519,6 +535,160 @@ async function onQueueClick(q) {
   openSearch(r?.candidates || [], r?.status === 'none' || r?.status === 'error', q);
   $('searchInput').focus();
 }
+
+// ===== 내 셋리스트 =====
+/** 검색 결과를 셋리스트에 담을 수 있는 상황 (송스튜디오 연결 X, 특정 곡 가사 고르는 중 X) */
+function canAddToSet() {
+  return !ui.st?.running && !ui.searchTarget;
+}
+function candPayload(c) {
+  return c.syncedLyrics !== undefined || c.plainLyrics !== undefined
+    ? { id: c.id, trackName: c.trackName, artistName: c.artistName, albumName: c.albumName, duration: c.duration, instrumental: c.instrumental, syncedLyrics: c.syncedLyrics || null, plainLyrics: c.plainLyrics || null }
+    : { id: c.id };
+}
+/** 후보 줄 안의 ＋ 버튼 (버튼 안에 버튼을 못 넣어서 span) */
+function addBtn(onAdd) {
+  const a = document.createElement('span');
+  a.className = 'add';
+  a.textContent = '＋';
+  a.title = '내 셋리스트에 담기';
+  a.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    a.textContent = '✓';
+    const r = await onAdd();
+    if (r?.error) { a.textContent = '＋'; flashInfo(r.error); }
+  });
+  return a;
+}
+
+let lastSetKey = '';
+function renderMySet(st) {
+  const set = st.mySet || { items: [], cur: -1 };
+  // ⏭ 다음 곡: 지금 셋리스트 곡을 띄우고 있고 다음 곡이 있을 때
+  const cur = set.items[set.cur];
+  const playingSet = !st.running && cur && st.current && String(st.current.id) === String(cur.id);
+  const nxt = playingSet ? set.items[set.cur + 1] : null;
+  $('setNextBtn').classList.toggle('hidden', !nxt);
+  if (nxt) $('setNextBtn').title = `다음 곡: ${nxt.title}`;
+
+  const key = JSON.stringify([set, st.current?.id || '']);
+  if (key === lastSetKey) return;
+  lastSetKey = key;
+  $('mySetCount').textContent = set.items.length ? `${set.items.length}곡` : '';
+  $('mySetEmpty').classList.toggle('hidden', set.items.length > 0);
+  $('mySetClear').classList.toggle('hidden', !set.items.length);
+  const box = $('mySetList');
+  box.innerHTML = '';
+  set.items.forEach((q, i) => {
+    const d = document.createElement('div');
+    d.className = `q${i === set.cur ? ' cur' : ''}`;
+    const n = document.createElement('span');
+    n.textContent = i === set.cur ? '▶' : String(i + 1).padStart(2, '0');
+    const t = document.createElement('span');
+    t.className = 'qt';
+    t.textContent = `${q.title}${q.artist ? ` · ${q.artist}` : ''}`;
+    t.title = t.textContent;
+    d.append(n, t);
+    if (q.prep && PREP_LABEL[q.prep]) {
+      const b = document.createElement('span');
+      b.className = `prep ${PREP_LABEL[q.prep][1]}`;
+      b.textContent = PREP_LABEL[q.prep][0];
+      d.appendChild(b);
+    }
+    const btn = (label, title, fn) => {
+      const x = document.createElement('button');
+      x.textContent = label;
+      x.title = title;
+      x.addEventListener('click', fn);
+      d.appendChild(x);
+    };
+    btn('보기', '미리 찾아 둔 가사·번안 보기', () => openPreview(q, true));
+    btn('▶', '이 곡 띄우기', () => playSetItem(q));
+    if (i > 0) btn('↑', '위로', () => engine.cmd('setMove', { id: q.id, dir: -1 }));
+    btn('✕', '빼기', () => engine.cmd('setRemove', { id: q.id }));
+    box.appendChild(d);
+  });
+}
+
+async function playSetItem(q) {
+  closePreview();
+  setTab('lyrics');
+  const r = await engine.cmd('setPlay', { id: q.id });
+  if (r?.error) flashInfo(r.error);
+}
+
+$('setNextBtn').addEventListener('click', async () => {
+  const r = await engine.cmd('setNext');
+  if (r?.error) flashInfo(r.error);
+});
+
+// 비우기: 실수 방지로 두 번 눌러야 (브라우저 확인창은 안 씀)
+let clearArmed = 0;
+$('mySetClear').addEventListener('click', () => {
+  if (Date.now() - clearArmed < 3000) {
+    clearArmed = 0;
+    $('mySetClear').textContent = '비우기';
+    engine.cmd('setClear');
+    return;
+  }
+  clearArmed = Date.now();
+  $('mySetClear').textContent = '한 번 더';
+  setTimeout(() => { if (clearArmed) { clearArmed = 0; $('mySetClear').textContent = '비우기'; } }, 3000);
+});
+
+// ===== 미리보기: 곡이 오기 전에 미리 찾아 둔 가사·번안 확인 =====
+let pvSong = null;
+async function openPreview(q, fromMySet = false) {
+  pvSong = { id: q.id, title: q.title, artist: q.artist, fromMySet };
+  $('pvTitle').textContent = `${q.title}${q.artist ? ` · ${q.artist}` : ''}`;
+  $('pvMeta').textContent = '불러오는 중…';
+  $('pvLines').innerHTML = '';
+  $('pvPlay').classList.toggle('hidden', !fromMySet || !!ui.st?.running);
+  $('previewSheet').classList.remove('hidden');
+  const r = await engine.cmd('preview', { songId: q.id });
+  if (!pvSong || pvSong.id !== q.id) return;
+  if (!r?.lines?.length) {
+    $('pvMeta').textContent = r?.status === 'searching' ? '아직 찾는 중이에요. 잠시 뒤 다시 열어 주세요'
+      : r?.status === 'none' || r?.status === 'error' ? '가사를 못 찾았어요 · [가사 바꾸기]로 골라 주세요'
+        : '아직 미리 찾기 전이에요 · 순서가 가까워지면 찾아 두거나, [가사 바꾸기]로 지금 골라도 돼요';
+    return;
+  }
+  const trCount = r.lines.filter((l) => l.tr).length;
+  $('pvMeta').textContent = [
+    r.lyricsFrom ? `가사: ${r.lyricsFrom}${r.synced ? ' (싱크)' : ''}` : '',
+    r.trFrom ? `번안: ${r.trFrom} · ${trCount}줄` : '번안 없음',
+  ].filter(Boolean).join(' · ');
+  const frag = document.createDocumentFragment();
+  for (const l of r.lines) {
+    if (!l.text && !l.tr) continue;
+    const d = document.createElement('div');
+    d.className = 'l';
+    const o = document.createElement('div');
+    o.textContent = l.text;
+    d.appendChild(o);
+    if (l.tr) {
+      const t = document.createElement('div');
+      t.className = 'tr';
+      t.textContent = l.tr;
+      d.appendChild(t);
+    }
+    frag.appendChild(d);
+  }
+  $('pvLines').appendChild(frag);
+}
+function closePreview() {
+  pvSong = null;
+  $('previewSheet').classList.add('hidden');
+}
+$('pvClose').addEventListener('click', closePreview);
+$('pvFix').addEventListener('click', () => {
+  if (!pvSong) return;
+  const s = pvSong;
+  closePreview();
+  openSearch([], false, s); // 고르면 그 곡 가사로 저장 (지금 곡이면 바로 바뀜)
+  $('searchInput').focus();
+});
+$('pvPlay').addEventListener('click', () => { if (pvSong) playSetItem(pvSong); });
 
 function searchHint() {
   return ui.st?.running ? '셋리스트 곡을 누르면 그 곡 가사를 골라요 · 검색해서 지금 곡 가사를 바꿀 수도 있어요' : '노래를 검색해서 고르면 바로 가사를 띄워요 · 가사 페이지 주소를 넣어도 돼요';
@@ -579,6 +749,7 @@ async function doSearch() {
     return;
   }
   $('candidates').textContent = '검색 중…';
+  const seq = ++ui.searchSeq;
   try {
     const presetHits = isFreeMode() ? await engine.cmd('presetSearch', { q }).catch(() => []) : [];
     const { list, origTitles } = await smartSearch(q, ui.searchTarget);
@@ -590,9 +761,85 @@ async function doSearch() {
       h.textContent = `다음 검색으로 찾은 원제: ${origTitles.join(', ')} (이 제목 후보를 위에 보여줘요)`;
       $('candidates').prepend(h);
     }
+    if (ui.namuSearch && /[가-힣]/.test(q)) namuSection(q, list, seq);
   } catch (e) {
     $('candidates').textContent = `검색 실패: ${e.message}`;
   }
+}
+
+// ===== 검색창 → 나무위키 검색 연동 (설정 "나무위키 검색 연동"으로 끌 수 있음) =====
+async function namuSection(q, list, seq) {
+  const box = $('candidates');
+  const sec = document.createElement('div');
+  sec.className = 'namu-sec';
+  const h = document.createElement('div');
+  h.className = 'hint-dim';
+  h.textContent = '나무위키 문서 검색 중…';
+  sec.appendChild(h);
+  box.appendChild(sec);
+  const r = await engine.cmd('namuSearch', { q }).catch((e) => ({ docs: [], origTitles: [], error: e.message }));
+  if (seq !== ui.searchSeq || !sec.isConnected) return; // 그 사이 다른 검색을 했음
+  const docs = r?.docs || [];
+  if (!docs.length) {
+    h.textContent = r?.error ? `나무위키 검색 실패 (${r.error})` : '나무위키 문서 없음';
+  } else {
+    h.className = 'hint-dim ok';
+    h.textContent = '나무위키 문서 (고르면 문서의 원문·번역을 가사로 써요)';
+    for (const d of docs) sec.appendChild(namuDocEl(d));
+  }
+  // 나무위키에서 찾은 원제로 LRCLIB를 한 번 더 검색 → 싱크 가사 후보 추가
+  const origs = (r?.origTitles || []).filter(Boolean);
+  if (!origs.length) return;
+  const have = new Set(list.map((c) => String(c.id)));
+  const extra = [];
+  for (const t of origs) {
+    const found = await searchByQuery(t).catch(() => []);
+    for (const c of found) {
+      if (have.has(String(c.id)) || !c.syncedLyrics) continue;
+      have.add(String(c.id));
+      extra.push(c);
+    }
+  }
+  if (seq !== ui.searchSeq || !sec.isConnected || !extra.length) return;
+  const h2 = document.createElement('div');
+  h2.className = 'hint-dim ok';
+  h2.textContent = `나무위키에서 찾은 원제 ${origs.join(', ')} 로 찾은 싱크 가사`;
+  sec.appendChild(h2);
+  for (const c of extra.slice(0, 5)) sec.appendChild(candEl(c));
+}
+
+function namuDocEl(d) {
+  const url = `https://namu.wiki/w/${encodeURIComponent(d.title)}`;
+  const b = document.createElement('button');
+  b.className = 'cand';
+  const title = document.createElement('div');
+  title.textContent = d.title;
+  const s = document.createElement('span');
+  s.className = 'badge';
+  s.textContent = '나무위키';
+  title.appendChild(s);
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.textContent = d.snippet || '';
+  b.append(title, meta);
+  const noLyrics = (err = '') => /찾지 못했|원문\/번역/.test(err) ? `가사 칸이 없는 문서예요 (${d.title})` : err || '가져오지 못했어요';
+  if (canAddToSet()) title.prepend(addBtn(async () => {
+    const r = await engine.cmd('setAdd', { url, title: d.title });
+    return r?.error ? { error: noLyrics(r.error) } : r;
+  }));
+  b.addEventListener('click', async () => {
+    meta.textContent = '문서에서 가사를 읽는 중…';
+    let r;
+    const song = ui.searchTarget || ui.st?.current;
+    const isCurrent = song && ui.st?.current && String(ui.st.current.id) === String(song.id);
+    if (isFreeMode()) r = await engine.cmd('playFree', { url, query: d.title });
+    else if (song) r = await engine.cmd('pickUrl', { song, url });
+    else return;
+    if (r?.ok) { closeSearch(); if (isFreeMode() || isCurrent) setTab('lyrics'); return; }
+    meta.textContent = noLyrics(r?.error);
+    meta.classList.add('warn');
+  });
+  return b;
 }
 
 function research() {
@@ -846,6 +1093,14 @@ function setShowLog(on, save = true) {
   if (save) store.set({ showLog: on });
 }
 $('showLog').addEventListener('change', (e) => setShowLog(e.target.checked));
+
+// ===== 나무위키 검색 연동 (기본 켬, 끄면 예전처럼 LRCLIB·FLO만) =====
+function setNamuSearch(on, save = true) {
+  ui.namuSearch = on;
+  $('namuSearchOn').checked = on;
+  if (save) store.set({ namuSearch: on });
+}
+$('namuSearchOn').addEventListener('change', (e) => setNamuSearch(e.target.checked));
 
 // ===== 프리셋 =====
 async function updatePresetStatus(extra = '') {

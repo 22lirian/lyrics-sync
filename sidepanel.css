@@ -268,3 +268,29 @@ body:not(.ss-on) .ss-only { display: none; }
 .fix-box .row { display: flex; gap: 6px; }
 .fix-box input { flex: 1; min-width: 0; }
 .fix-box .hint-dim.err { color: var(--warn, #e0a030); }
+
+/* 내 셋리스트 */
+body.ss-on .free-only { display: none; }
+.myset { padding: 6px 10px 10px; border-top: 1px solid var(--line); overflow-y: auto; flex: 1; min-height: 0; }
+.myset-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.myset-head .spacer { flex: 1; }
+.myset-list .q { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.myset-list .q.cur { color: var(--accent); font-weight: 600; }
+.myset-list .q .qt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.myset-list .q button { padding: 2px 6px; font-size: 11px; }
+.cand .add { float: right; margin-left: 6px; padding: 0 7px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; line-height: 18px; }
+.cand .add:hover { border-color: var(--accent); color: var(--accent); }
+.q .pv { padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; cursor: pointer; }
+/* 미리보기 */
+.sheet { position: fixed; inset: 40px 8px 8px; z-index: 50; background: var(--bg, #111); border: 1px solid var(--accent); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.sheet.hidden { display: none; }
+.sheet-head { display: flex; align-items: center; gap: 6px; }
+.sheet-head .spacer { flex: 1; }
+.pv-lines { flex: 1; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px 0; }
+.pv-lines .l { padding: 3px 0; font-size: 13px; }
+.pv-lines .l .tr { color: var(--dim); font-size: 12px; }
+.sheet .row { display: flex; gap: 6px; }
+
+/* 검색창 → 나무위키 문서 */
+.namu-sec { margin-top: 8px; border-top: 1px dashed rgba(127,127,127,.35); padding-top: 6px; }
+.cand .meta.warn { color: var(--warn); }
