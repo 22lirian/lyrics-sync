@@ -10,10 +10,10 @@ chrome.runtime.onConnect.addListener((port) => {
   if (port.name === 'view' || port.name.startsWith('view:')) addView(port);
 });
 
-// 설치·업데이트 직후, 이미 열려 있는 치지직 탭에도 오버레이 넣기
+// 설치·업데이트 직후, 이미 열려 있는 치지직·유튜브 탭에도 오버레이 넣기
 // (크롬은 페이지를 새로 열 때만 content script를 넣어서, 업데이트 후엔 탭을 새로고침해야 했음)
 export async function injectOverlayIntoOpenTabs() {
-  const tabs = await chrome.tabs.query({ url: 'https://chzzk.naver.com/*' }).catch(() => []);
+  const tabs = await chrome.tabs.query({ url: ['https://chzzk.naver.com/*', 'https://www.youtube.com/*'] }).catch(() => []);
   for (const t of tabs) {
     chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['overlay.js'] }).catch(() => {});
   }

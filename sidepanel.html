@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="auto">
 <head>
   <meta charset="utf-8" />
-  <title>송스튜디오 가사 뷰어</title>
+  <title>싱크 가사 &amp; 번안 뷰어</title>
   <link rel="stylesheet" href="sidepanel.css" />
 </head>
 <body>
@@ -25,6 +25,12 @@
     </div>
     <div id="status" class="status">대기 중</div>
     <div id="settings" class="settings hidden">
+      <div class="label">화면 테마</div>
+      <div class="radio-row">
+        <label><input type="radio" name="theme" value="auto" checked /> 자동</label>
+        <label><input type="radio" name="theme" value="dark" /> 다크</label>
+        <label><input type="radio" name="theme" value="light" /> 라이트</label>
+      </div>
       <div class="label">가사 표시 위치</div>
       <div class="radio-row">
         <label><input type="radio" name="displayMode" value="panel" /> 사이드패널</label>
@@ -32,7 +38,7 @@
         <label><input type="radio" name="displayMode" value="both" /> 둘 다</label>
       </div>
       <div class="hint-dim">
-        오버레이는 치지직(chzzk.naver.com) 탭 위에 반투명하게 떠요. 오버레이 모드에서는 사이드패널을 닫아도 계속 동작해요.
+        오버레이는 치지직(chzzk.naver.com)·유튜브(youtube.com) 탭 위에 반투명하게 떠요. 오버레이 모드에서는 사이드패널을 닫아도 계속 동작해요.
         <button id="overlayReset" class="small">오버레이 위치 초기화</button>
       </div>
       <div id="overlayInfo" class="hint-dim"></div>
@@ -135,7 +141,7 @@
 
     <!-- 오버레이 모드 안내 -->
     <div id="overlayNote" class="overlay-note">
-      가사는 치지직 방송 화면 위 오버레이에 떠요.<br />
+      가사는 치지직·유튜브 화면 위 오버레이에 떠요.<br />
       이 패널은 닫아도 되고, 열어두면 조작판·셋리스트로 쓸 수 있어요.<br />
       <span class="hint-dim">⚙에서 표시 위치를 바꿀 수 있어요.</span>
       <div id="overlayInfo2" class="hint-dim"></div>

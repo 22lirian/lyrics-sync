@@ -33,7 +33,8 @@ const engine = connectEngine(onState);
 
 // ===== 설정 불러오기 =====
 async function loadSettings() {
-  const s = await store.get(['slug', 'streamer', 'fontSize', 'showTr', 'panelTab', 'displayMode', 'kakaoKey', 'showLog', 'namuSearch']);
+  const s = await store.get(['slug', 'streamer', 'fontSize', 'showTr', 'panelTab', 'displayMode', 'kakaoKey', 'showLog', 'namuSearch', 'theme']);
+  setTheme(s.theme || 'auto', false);
   setShowLog(!!s.showLog, false);
   setNamuSearch(s.namuSearch !== false, false);
   if (s.streamer?.slug) {
@@ -65,6 +66,13 @@ function setShowTr(on, save = true) {
   $('trBtn').classList.toggle('on', on);
   if (save) store.set({ showTr: on });
 }
+
+function setTheme(mode, save = true) {
+  document.documentElement.dataset.theme = mode;
+  for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === mode;
+  if (save) store.set({ theme: mode });
+}
+for (const r of document.querySelectorAll('input[name="theme"]')) r.addEventListener('change', () => { if (r.checked) setTheme(r.value); });
 
 function setDisplayMode(mode, save = true) {
   if (save && mode !== 'panel') chrome.runtime.sendMessage({ type: 'inject-overlay' }).catch(() => {});
@@ -289,9 +297,9 @@ function updateOverlayInfo() {
   let text;
   if (ui.displayMode === 'panel') text = '';
   else if (!st.running && !st.free) text = '오버레이: 가사를 띄우면 나타나요';
-  else if (!st.overlays) text = '⚠ 오버레이가 붙은 치지직 탭이 없어요. 치지직 탭을 열거나 새로고침해 주세요.';
-  else if (!st.current) text = `오버레이 연결됨 (치지직 탭 ${st.overlays}개) · 곡이 시작되면 떠요`;
-  else text = `오버레이 연결됨 (치지직 탭 ${st.overlays}개)`;
+  else if (!st.overlays) text = '⚠ 오버레이가 붙은 치지직·유튜브 탭이 없어요. 탭을 열거나 새로고침해 주세요.';
+  else if (!st.current) text = `오버레이 연결됨 (탭 ${st.overlays}개) · 곡이 시작되면 떠요`;
+  else text = `오버레이 연결됨 (탭 ${st.overlays}개)`;
   for (const id of ['overlayInfo', 'overlayInfo2']) {
     const el = $(id);
     if (!el) continue;
@@ -382,7 +390,7 @@ function renderPresetHits(hits) {
   const frag = document.createDocumentFragment();
   const h = document.createElement('div');
   h.className = 'hint-dim ok';
-  h.textContent = '프리셋에 있는 곡';
+  h.textContent = '프리셋에 있는 곡 (정해 둔 가사·번안이라 가장 확실해요)';
   frag.appendChild(h);
   for (const p of hits) {
     const b = document.createElement('button');
@@ -474,8 +482,48 @@ function renderCandidates(list, failed = false) {
     box.appendChild(d);
     return;
   }
-  for (const c of list) box.appendChild(candEl(c));
+  const rec = recommendOf(list);
+  for (const c of list) {
+    const el = candEl(c);
+    if (rec.weak.has(c)) el.classList.add('weak');
+    if (c === rec.best) {
+      el.classList.add('rec');
+      const r = document.createElement('div');
+      r.className = 'rec-why';
+      r.textContent = `추천 · ${rec.why}`;
+      el.prepend(r);
+    }
+    box.appendChild(el);
+  }
 }
+
+// 후보 추천: 목록 순서(원제 일치 → 제목 일치 → 싱크)를 따르되, 라이브·짧은 버전 등 의심스러운 후보는 건너뜀
+const WEAK_NAME = /live|ライブ|short|tv\s*size|tv\s*ver|off\s*vocal|instrumental|karaoke|inst\.?\b|remix|cover|カラオケ|アコースティック|acoustic/i;
+function recommendOf(list) {
+  const weak = new Set();
+  const synced = (c) => c.synced ?? !!c.syncedLyrics;
+  const anySynced = list.some(synced);
+  const durs = list.filter(synced).map((c) => c.duration || 0).filter(Boolean).sort((a, b) => a - b);
+  const mid = durs.length ? durs[Math.floor(durs.length / 2)] : 0;
+  for (const c of list) {
+    const name = `${c.trackName || c.name || ''} ${c.albumName || ''}`;
+    if (c.instrumental || WEAK_NAME.test(name)) weak.add(c);
+    else if (anySynced && !synced(c)) weak.add(c);
+    else if (mid && c.duration && (c.duration < mid * 0.6 || c.duration > mid * 1.6)) weak.add(c);
+  }
+  if (list.length < 2) return { weak: new Set(), best: null, why: '' };
+  const best = list.find((c) => !weak.has(c)) || null;
+  if (!best) return { weak, best: null, why: '' };
+  const q = compactQ(ui.lastQuery || '');
+  const t = compactQ(best.trackName || best.name || '');
+  const why = [
+    q && t && (t.includes(q) || q.includes(t)) ? '제목 일치' : '',
+    synced(best) ? '싱크 가사' : '일반 가사',
+    best.duration ? fmt(best.duration) : '',
+  ].filter(Boolean).join(' · ');
+  return { weak, best, why };
+}
+const compactQ = (s) => String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 function candEl(c) {
   const b = document.createElement('button');
@@ -562,6 +610,10 @@ function addBtn(onAdd) {
 }
 
 let lastSetKey = '';
+let dragId = null;
+function clearDrop() {
+  for (const el of document.querySelectorAll('#mySetList .drop-before, #mySetList .drop-after')) el.classList.remove('drop-before', 'drop-after');
+}
 function renderMySet(st) {
   const set = st.mySet || { items: [], cur: -1 };
   // ⏭ 다음 곡: 지금 셋리스트 곡을 띄우고 있고 다음 곡이 있을 때
@@ -582,6 +634,34 @@ function renderMySet(st) {
   set.items.forEach((q, i) => {
     const d = document.createElement('div');
     d.className = `q${i === set.cur ? ' cur' : ''}`;
+    d.dataset.idx = i;
+    // ⋮⋮ 손잡이를 잡았을 때만 끌 수 있게 (제목 클릭·버튼 클릭과 안 섞이게)
+    const h = document.createElement('span');
+    h.className = 'grip';
+    h.textContent = '⋮⋮';
+    h.title = '끌어서 순서 바꾸기';
+    h.addEventListener('mousedown', () => { d.draggable = true; });
+    d.addEventListener('dragstart', (e) => { dragId = q.id; d.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', q.id); });
+    d.addEventListener('dragend', () => { d.draggable = false; dragId = null; d.classList.remove('dragging'); clearDrop(); });
+    d.addEventListener('dragover', (e) => {
+      if (!dragId) return;
+      e.preventDefault();
+      const r = d.getBoundingClientRect();
+      const after = e.clientY > r.top + r.height / 2;
+      clearDrop();
+      d.classList.add(after ? 'drop-after' : 'drop-before');
+    });
+    d.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (!dragId) return;
+      const after = d.classList.contains('drop-after');
+      const from = set.items.findIndex((x) => x.id === dragId);
+      let to = i + (after ? 1 : 0);
+      if (from < to) to--;
+      clearDrop();
+      if (from >= 0 && from !== to) engine.cmd('setMoveTo', { id: dragId, to });
+    });
+    d.appendChild(h);
     const n = document.createElement('span');
     n.textContent = i === set.cur ? '▶' : String(i + 1).padStart(2, '0');
     const t = document.createElement('span');
@@ -604,7 +684,6 @@ function renderMySet(st) {
     };
     btn('보기', '미리 찾아 둔 가사·번안 보기', () => openPreview(q, true));
     btn('▶', '이 곡 띄우기', () => playSetItem(q));
-    if (i > 0) btn('↑', '위로', () => engine.cmd('setMove', { id: q.id, dir: -1 }));
     btn('✕', '빼기', () => engine.cmd('setRemove', { id: q.id }));
     box.appendChild(d);
   });

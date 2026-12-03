@@ -1,4 +1,4 @@
-// 치지직 방송 화면 위 반투명 가사 오버레이 (content script)
+// 치지직·유튜브 화면 위 반투명 가사 오버레이 (content script)
 // 엔진(서비스 워커) 상태를 받아서 보여주기만 함. 사이드패널을 닫아도 동작
 (() => {
   if (window.top !== window) return;
@@ -258,7 +258,7 @@
   const cmd = (name, args = {}) => {
     try { port?.postMessage({ type: 'cmd', name, args }); } catch { /* 재연결 대기 */ }
   };
-  // 오버레이 버튼은 포커스를 가져가지 않음 → 누른 뒤에도 키보드(Space 등)는 치지직 플레이어로 감
+  // 오버레이 버튼은 포커스를 가져가지 않음 → 누른 뒤에도 키보드(Space 등)는 플레이어로 감
   root.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
   root.querySelector('.tools').addEventListener('click', (e) => {
     const act = e.target.closest('button')?.dataset.act;

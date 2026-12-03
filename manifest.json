@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "송스튜디오 가사 뷰어",
-  "version": "0.10.1",
-  "description": "송스튜디오 셋리스트의 현재 곡을 감지해서 싱크 가사를 자동으로 띄워줍니다.",
+  "name": "싱크 가사 & 번안 뷰어",
+  "version": "0.11.1",
+  "description": "노래 싱크 가사와 한국어 번안을 함께 띄워 줘요. 치지직·유튜브 화면 오버레이, 송스튜디오 셋리스트 연동 지원.",
   "minimum_chrome_version": "116",
   "permissions": [
     "sidePanel",
@@ -27,7 +27,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "송스튜디오 가사 뷰어 열기",
+    "default_title": "싱크 가사 & 번안 뷰어 열기",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -51,7 +51,8 @@
     },
     {
       "matches": [
-        "https://chzzk.naver.com/*"
+        "https://chzzk.naver.com/*",
+        "https://www.youtube.com/*"
       ],
       "js": [
         "overlay.js"
